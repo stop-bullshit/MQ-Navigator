@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Tests
+
+- Add regression coverage for background startup and automatic updates in an opened RabbitMQ topology view. Hold these changes for the next release after local validation.
+
 ## [0.4.2] - 2026-11-30
 
 ### Fixed
