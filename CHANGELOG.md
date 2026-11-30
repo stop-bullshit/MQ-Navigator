@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2] - 2026-11-30
+
+### Fixed
+
+- Replace the deprecated read-action API used when opening MQ navigation targets with the public application read-action API supported by IDEA 2023.3 and later.
+- Retain the existing daemon restart API for IDEA 2023.3 compatibility; newer IDEs still report its two deprecated call sites.
+
 ## [0.4.1] - 2026-11-12
 
 ### Fixed

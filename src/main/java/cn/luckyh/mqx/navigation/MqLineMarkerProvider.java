@@ -7,11 +7,13 @@ import com.intellij.codeInsight.daemon.LineMarkerProviderDescriptor;
 import com.intellij.codeInsight.navigation.NavigationUtil;
 import com.intellij.notification.NotificationGroupManager;
 import com.intellij.notification.NotificationType;
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.editor.markup.GutterIconRenderer;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.Computable;
 import com.intellij.openapi.util.IconLoader;
 import com.intellij.pom.Navigatable;
 import com.intellij.psi.PsiElement;
@@ -79,7 +81,8 @@ public final class MqLineMarkerProvider extends LineMarkerProviderDescriptor {
             MqNavigationService.NavigationOutcome outcome,
             RelativePoint popupPoint) {
         if (outcome.status() == MqNavigationService.NavigationStatus.ONE_MATCH) {
-            boolean navigated = ReadAction.compute(() -> {
+            // 单个消息目标在读操作中定位并跳转
+            boolean navigated = ApplicationManager.getApplication().runReadAction((Computable<Boolean>) () -> {
                 PsiElement target = outcome.targets().get(0).sourcePointer().getElement();
                 PsiElement navigationElement = target == null ? null : target.getNavigationElement();
                 if (navigationElement instanceof Navigatable navigatable && navigatable.canNavigate()) {
@@ -93,7 +96,9 @@ public final class MqLineMarkerProvider extends LineMarkerProviderDescriptor {
             }
         }
         if (outcome.status() == MqNavigationService.NavigationStatus.MULTIPLE_MATCHES) {
-            List<PsiElement> targets = ReadAction.compute(() -> outcome.targets().stream()
+            // 多个消息目标在读操作中收集有效源码位置
+            List<PsiElement> targets = ApplicationManager.getApplication().runReadAction(
+                    (Computable<List<PsiElement>>) () -> outcome.targets().stream()
                     .map(endpoint -> endpoint.sourcePointer().getElement())
                     .filter(java.util.Objects::nonNull)
                     .toList());

@@ -1,5 +1,21 @@
 # MQ 发送封装识别变更日志
 
+## [CHANGE-更新: 导航读操作兼容更新-20261130-01]
+
+| 字段 | 内容 |
+| --- | --- |
+| 日期 | 2026-11-30 |
+| 版本 | 0.4.2 |
+| 触发需求 | 查看Marketplace最新Compatibility verification并更新插件 |
+
+**报告证据：** 0.4.1在2026-11-28针对IDEA2026.3.1 RC（263.8311.100）的结果为Compatible，报告3项弃用调用：`ReadAction.compute(ThrowableComputable)`1项、`DaemonCodeAnalyzer.restart()`2项，没有二进制不兼容项。
+
+**修改范围：** `MqLineMarkerProvider.presentOutcome`两处读操作改为公开的`Application.runReadAction(Computable)`，保留现有读锁、导航和弹窗流程；插件补丁版本递增至0.4.2并更新发布说明。
+
+**保护边界：** 不修改MQ解析、匹配或自动刷新行为，不新增类和依赖；保留233至263.*范围。`restart(Object)`替代重载在233不存在，保留旧调用以继续支持IDEA2023.3，不使用反射、内部API或无效设置变更消除提示。
+
+**验证：** 最终全量138项测试通过，失败、错误、跳过均为0；项目配置、插件结构检查及0.4.2构建通过。Plugin Verifier 1.411检查IC-233.11799.241、IU-233.11799.241、IU-263.7307.353均为Compatible；263弃用提示从3项降为2项，仅剩两处daemon重启调用。安装包ID、版本及233至263.*范围已核对。未在本地下载263.8311.100 RC或现场实测业务IDE跳转；新包的线上版本结果由Marketplace继续验证。
+
 ## [CHANGE-更新: 项目端点自动刷新-20261112-01]
 
 | 字段 | 内容 |
