@@ -10,6 +10,7 @@ import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.roots.ProjectRootModificationTracker;
+import com.intellij.openapi.util.Segment;
 import com.intellij.openapi.util.SimpleModificationTracker;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileManager;
@@ -196,6 +197,17 @@ public final class MqNavigationService implements PersistentStateComponent<MqNav
         return snapshot.getValue().endpoints();
     }
 
+    public Optional<MqEndpoint> cachedEndpoint(PsiElement anchor) {
+        // 图标只读取已完成的有效快照，不在逐元素查询中解析Java方法
+        var current = snapshot.getUpToDateOrNull();
+        PsiFile file = anchor.getContainingFile();
+        if (current == null || file == null || file.getVirtualFile() == null) {
+            return Optional.empty();
+        }
+        String key = file.getVirtualFile().getUrl() + ":" + anchor.getTextOffset();
+        return Optional.ofNullable(current.get().markerEndpoints().get(key));
+    }
+
     private CachedValueProvider.Result<EndpointSnapshot> computeSnapshot() {
         Set<Object> dependencies = new LinkedHashSet<>();
         dependencies.add(PsiModificationTracker.MODIFICATION_COUNT);
@@ -206,7 +218,7 @@ public final class MqNavigationService implements PersistentStateComponent<MqNav
             persistentRestorePending = false;
             Optional<List<MqEndpoint>> restored = restoreCachedEndpoints();
             if (restored.isPresent()) {
-                EndpointSnapshot result = new EndpointSnapshot(restored.get(), currentModificationCount());
+                EndpointSnapshot result = createSnapshot(restored.get());
                 return CachedValueProvider.Result.create(result, dependencies.toArray());
             }
         }
@@ -233,8 +245,24 @@ public final class MqNavigationService implements PersistentStateComponent<MqNav
                 cacheState = newState;
             }
         }
-        EndpointSnapshot result = new EndpointSnapshot(sorted, currentModificationCount());
+        EndpointSnapshot result = createSnapshot(sorted);
         return CachedValueProvider.Result.create(result, dependencies.toArray());
+    }
+
+    private EndpointSnapshot createSnapshot(List<MqEndpoint> endpoints) {
+        // 收发图标按文件和已提交PSI位置建立索引，声明和绑定留在拓扑侧栏
+        Map<String, MqEndpoint> markerEndpoints = new LinkedHashMap<>();
+        for (MqEndpoint endpoint : endpoints) {
+            if (endpoint.role() != MqEndpoint.Role.PRODUCER && endpoint.role() != MqEndpoint.Role.CONSUMER) {
+                continue;
+            }
+            VirtualFile file = endpoint.sourcePointer().getVirtualFile();
+            Segment range = endpoint.sourcePointer().getPsiRange();
+            if (file != null && range != null) {
+                markerEndpoints.putIfAbsent(file.getUrl() + ":" + range.getStartOffset(), endpoint);
+            }
+        }
+        return new EndpointSnapshot(endpoints, currentModificationCount(), markerEndpoints);
     }
 
     private Optional<List<MqEndpoint>> restoreCachedEndpoints() {
@@ -432,9 +460,11 @@ public final class MqNavigationService implements PersistentStateComponent<MqNav
                 .isInSourceContent(element.getContainingFile().getVirtualFile());
     }
 
-    private record EndpointSnapshot(@NotNull List<MqEndpoint> endpoints, long modificationCount) {
+    private record EndpointSnapshot(@NotNull List<MqEndpoint> endpoints, long modificationCount,
+                                    @NotNull Map<String, MqEndpoint> markerEndpoints) {
         private EndpointSnapshot {
             endpoints = List.copyOf(endpoints);
+            markerEndpoints = Map.copyOf(markerEndpoints);
         }
     }
 

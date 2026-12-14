@@ -1,5 +1,24 @@
 # MQ 发送封装识别变更日志
 
+## [CHANGE-更新: 行号图标按端点快照批量收集-20261214-01]
+
+| 字段 | 内容 |
+| --- | --- |
+| 日期 | 2026-12-14 |
+| 候选版本 | 0.4.3-SNAPSHOT，仅供本地验证 |
+| 触发需求 | 行号图标查询进入普通方法解析，触发IDEA的Java索引与文件文本失配异常 |
+
+**修改范围：**
+
+- `MqLineMarkerProvider`：快速阶段不解析标识符，慢速批处理中每批仅准备一次端点快照，再按位置生成收发图标；复用扫描阶段的源码指针，保留点击后的当前目标查询。
+- `MqNavigationService`：快照增加文件URL及已提交PSI偏移索引，使用公开的`CachedValue.getUpToDateOrNull()`查询已完成结果；索引仅纳入producer/consumer，使用`getPsiRange()`对应PSI偏移。
+- `MqGutterSnapshotTest`、`MqLineMarkerProviderTest`：覆盖禁止逐标识符解析、冷缓存建立、失效后恢复、同名普通调用隔离、拓扑角色无图标及现有任意名称封装图标。
+- `gradle.properties`、`CHANGELOG.md`：下一版本基线递增为0.4.3，修复保留在Unreleased，使用既有`buildSnapshot`生成候选包。
+
+**保护边界：** 不吞掉平台异常、不修改业务源码或清理IDE缓存；保留233至263.*和现有MQ解析/匹配规则。本修复缩小插件触发索引解析的范围，不代表修复了IDEA自身的PSI/stub失配。
+
+**验证：** 旧实现在3项受控回归中均抛出`RuntimeExceptionWithAttachments`，复现图标查询直接进入解析器。修复后新增6项回归及既有图标用例通过，覆盖未提交物理文件编辑的PSI偏移与取消传播；全量146项测试通过，失败、错误、跳过均为0。项目配置、插件结构检查及`buildSnapshot`通过；既有Snapshot任务保存Gradle配置缓存失败，本次使用`--no-configuration-cache`完成构建。Plugin Verifier 1.411检查IC-233.11799.241、IU-233.11799.241、IU-263.8311.190均为Compatible，263仍保留两处既有daemon重启弃用提示。候选包ID、0.4.3-SNAPSHOT版本及233至263.*范围已核对。尚未在用户业务IDE现场复测底层索引失配；仅本地构建，不上传Marketplace或创建发行版本。
+
 ## [CHANGE-更新: 侧栏自动刷新联动验证-20261130-02]
 
 | 字段 | 内容 |

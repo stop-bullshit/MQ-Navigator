@@ -11,6 +11,7 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.editor.markup.GutterIconRenderer;
+import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Computable;
@@ -18,7 +19,6 @@ import com.intellij.openapi.util.IconLoader;
 import com.intellij.pom.Navigatable;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiIdentifier;
-import com.intellij.psi.SmartPointerManager;
 import com.intellij.util.concurrency.AppExecutorUtil;
 import com.intellij.ui.awt.RelativePoint;
 import cn.luckyh.mqx.model.MqEndpoint;
@@ -26,6 +26,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import javax.swing.Icon;
+import java.util.Collection;
 import java.util.List;
 
 public final class MqLineMarkerProvider extends LineMarkerProviderDescriptor {
@@ -37,22 +38,37 @@ public final class MqLineMarkerProvider extends LineMarkerProviderDescriptor {
 
     @Override
     public LineMarkerInfo<?> getLineMarkerInfo(@NotNull PsiElement element) {
-        if (!(element instanceof PsiIdentifier) || DumbService.isDumb(element.getProject())) {
-            return null;
-        }
-        MqNavigationService service = MqNavigationService.getInstance(element.getProject());
-        var endpoint = service.parseAnchor(element);
-        if (endpoint.isEmpty()) {
-            return null;
-        }
+        // 快速阶段不解析每个标识符，消息图标统一由后台批处理收集
+        return null;
+    }
 
-        MqEndpoint source = endpoint.get();
-        // 逻辑变动: 队列声明保留在拓扑侧栏且不显示收发端跳转图标-20261023-1204-01
-        if (source.role() == MqEndpoint.Role.DECLARATION) {
-            return null;
+    @Override
+    public void collectSlowLineMarkers(@NotNull List<? extends PsiElement> elements,
+                                      @NotNull Collection<? super LineMarkerInfo<?>> result) {
+        if (elements.isEmpty()) {
+            return;
         }
+        Project project = elements.get(0).getProject();
+        if (project.isDisposed() || DumbService.isDumb(project)) {
+            return;
+        }
+        // 每批仅准备一次消息快照，冷启动和依赖失效后无需打开侧栏恢复
+        MqNavigationService service = MqNavigationService.getInstance(project);
+        service.currentEndpoints();
+        for (PsiElement element : elements) {
+            ProgressManager.checkCanceled();
+            if (!(element instanceof PsiIdentifier) || !element.isValid()) {
+                continue;
+            }
+            service.cachedEndpoint(element).ifPresent(endpoint -> result.add(createMarker(element, endpoint)));
+        }
+    }
+
+    private LineMarkerInfo<?> createMarker(PsiElement element, MqEndpoint source) {
         Project project = element.getProject();
-        var pointer = SmartPointerManager.getInstance(project).createSmartPsiElementPointer(element);
+        MqNavigationService service = MqNavigationService.getInstance(project);
+        // 图标复用扫描阶段的源码指针，点击后再查询当前导航目标
+        var pointer = source.sourcePointer();
         GutterIconNavigationHandler<PsiElement> handler = (event, ignored) -> {
             RelativePoint popupPoint = event == null ? null : new RelativePoint(event);
             // 逻辑变动: marker点击时等待文档提交并查询当前快照-20260817-1826-01
