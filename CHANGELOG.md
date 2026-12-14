@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-14
+
 ### Fixed
 
 - Collect MQ gutter icons in batches from the endpoint snapshot instead of resolving every Java method call during the fast marker pass.
@@ -9,7 +11,7 @@
 
 ### Tests
 
-- Add regression coverage for background startup and automatic updates in an opened RabbitMQ topology view. Hold these changes for the next release after local validation.
+- Add regression coverage for background startup and automatic updates in an opened RabbitMQ topology view.
 - Cover gutter lookups without per-anchor parsing, stale snapshots, topology-only roles, and cancellation.
 
 ## [0.4.2] - 2026-11-30

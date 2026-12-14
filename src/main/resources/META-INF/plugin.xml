@@ -6,6 +6,14 @@
     <description><![CDATA[
         Navigate between RabbitMQ, Kafka, and RocketMQ producers and consumers in the current project.
     ]]></description>
+    <!-- 正式版本说明记录导航图标和索引刷新修复 -->
+    <change-notes><![CDATA[
+        <ul>
+            <li>Avoid resolving unrelated Java method calls while collecting MQ navigation icons.</li>
+            <li>Refresh navigation data after indexing or source changes without opening the topology sidebar.</li>
+            <li>Keep queue declarations and bindings in the topology view without producer or consumer gutter icons.</li>
+        </ul>
+    ]]></change-notes>
     <!-- 逻辑变动: 使用标准SVG插件Logo并复用到Tool Window-20260818-2003-01 -->
     <icon>/icons/mq-navigator-plugin-logo.svg</icon>
 
